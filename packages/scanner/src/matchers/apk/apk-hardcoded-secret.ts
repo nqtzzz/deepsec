@@ -26,6 +26,7 @@ export const apkHardcodedSecretMatcher: MatcherPlugin = {
     `String token = "ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ012345abcd";`,
     `private static final String SLACK = "xoxb-1234567890-abcdefghijkl";`,
     `const-string v0, "sk_live_EXAMPLENOTAREALKEYXX"`,
+    `<string name="test_url">https://adm1n:passw0rd@dev.victim.com</string>`,
   ],
   match(content) {
     return regexMatcher(
@@ -51,6 +52,13 @@ export const apkHardcodedSecretMatcher: MatcherPlugin = {
           regex:
             /<string\s+name="[^"]*(?:secret|token|api[_-]?key|password|client[_-]?secret)[^"]*"/i,
           label: "strings.xml: secret-named resource",
+        },
+        // Basic-auth-style credentials embedded in a URL — catches the
+        // OVAA-style `https://user:pass@host` shape regardless of the
+        // surrounding resource name.
+        {
+          regex: /https?:\/\/[A-Za-z0-9._%+-]+:[^@\s"<>]+@[A-Za-z0-9.-]+/,
+          label: "URL with embedded credentials (user:pass@host)",
         },
       ],
       content,
