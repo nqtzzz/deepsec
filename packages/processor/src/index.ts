@@ -30,12 +30,37 @@ import { enrichFileRecord } from "./enrich.js";
 import { assemblePrompt } from "./prompt/assemble.js";
 import { languagesForBatch } from "./prompt/file-language.js";
 
+export type { ApkGateContext, GateOutcome, GateViolation } from "./agents/apk-gate.js";
+export {
+  buildGateRejectionPrompt,
+  gateApplies,
+  gateFailureAsRefusal,
+  MAX_GATE_RETRIES,
+  validateFinding,
+  validateInvestigateResults,
+} from "./agents/apk-gate.js";
 export { ClaudeAgentSdkPlugin } from "./agents/claude-agent-sdk.js";
 export { CodexAgentSdkPlugin } from "./agents/codex-sdk.js";
 export { AgentRegistry } from "./agents/registry.js";
 export type { AgentPlugin, AgentProgress } from "./agents/types.js";
 export { batchCandidates } from "./batch.js";
 export { enrich } from "./enrich.js";
+export type { HypothesisRunnerParams, HypothesisRunResult } from "./hypotheses/index.js";
+export {
+  persistPocFromConfirmedHypothesis,
+  runHypotheses,
+} from "./hypotheses/index.js";
+export type { KBWriteOptions, ReconQuery, ReconResult } from "./kb/index.js";
+// APK / binary pipeline entry points
+export {
+  kbGet,
+  kbList,
+  kbPromote,
+  kbRecon,
+  kbWrite,
+  renderReconBlock,
+} from "./kb/index.js";
+export { APK_RECON_GATE } from "./prompt/core.js";
 export type { AssembleParams, AssembleResult, TechHighlight } from "./prompt/index.js";
 export {
   assemblePrompt,
@@ -44,6 +69,32 @@ export {
   noteForSlug,
   TECH_HIGHLIGHTS,
 } from "./prompt/index.js";
+export type { RuntimeEnvProvider, SpawnEnvSpec } from "./runtime/env.js";
+export {
+  listEnvs,
+  loadEnv,
+  provisionEnv,
+  saveEnv,
+  unsupportedProvider,
+} from "./runtime/env.js";
+export {
+  DebugEventTape,
+  eventMatches,
+  listTapes,
+  readTape,
+  tapeContainsPattern,
+} from "./runtime/events.js";
+export type {
+  RuntimeBackend,
+  SessionRef,
+  SnapshotRef,
+  ToolDefinition,
+} from "./runtime/tools.js";
+export {
+  buildRuntimeTools,
+  RecordingBackend,
+  unsupportedBackend,
+} from "./runtime/tools.js";
 export { triage } from "./triage.js";
 
 export function createDefaultAgentRegistry(): AgentRegistry {

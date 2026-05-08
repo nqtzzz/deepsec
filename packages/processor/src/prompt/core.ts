@@ -92,3 +92,47 @@ Beyond missing auth, look for **subtle bypasses** in code that appears to have a
 ## Out-of-scope files
 
 Skip files that are gitignored, generated, vendored, or not production code. If a file is in \`dist/\`, \`node_modules/\`, \`vendor/\`, \`generated/\`, or matches \`.gitignore\`, return an empty findings array for it.`;
+
+/**
+ * Extra paragraph appended to the core prompt when the batch's tech tags
+ * include any `apk-*` tag (binary pipeline). Enforces the recon → hypothesize
+ * → validate → emit workflow described in the architecture plan.
+ *
+ * Kept separate from CORE_PROMPT so source-only investigations don't pay
+ * the token cost of binary-only guidance.
+ */
+export const APK_RECON_GATE = `
+## Forced Recon Workflow (APK / binary)
+
+You are investigating files derived from an unpacked APK. Findings here MUST follow this state machine — outputs that skip a step will be REJECTED and you will be asked to retry:
+
+1. **RECON.** Before forming any hypothesis, consult the Knowledge Base recon block (above). For every finding you produce, populate \`reconRefs\`: an array of KB entry IDs you used. If the KB is empty for the slug + tech you are investigating, you MUST also write at least one new KB entry via the \`kb.write\` tool covering the attack surface or attack vector you ended up reasoning about.
+
+2. **HYPOTHESIZE.** For each finding, produce **at least 2 \`hypotheses\`**: independent ways the bug could be triggered or fail to be triggered. Each hypothesis must cite at least one entry from \`reconRefs\`. Use this shape:
+   \`\`\`
+   {
+     "id": "h1",
+     "claim": "string — concise testable claim",
+     "attackVector": "string — entry point + payload shape",
+     "preconditions": ["string", ...],
+     "payloadSpec": { "kind": "intent|deeplink|ipc|network|file|other", "generator": "templated|mutation|differential|manual" },
+     "status": "pending" | "running" | "confirmed" | "refuted" | "inconclusive",
+     "confidence": "high" | "medium" | "low",
+     "refutationReason": "string — required when status==='refuted'"
+   }
+   \`\`\`
+
+3. **VALIDATE (when runtime tools are available).** For each hypothesis whose status is not \`pending\`, attach an \`evidence\` object:
+   \`\`\`
+   { "debugEvents": ["traceRunId", ...], "crashSignal": "...", "pocArtifact": "sha256:..." }
+   \`\`\`
+   When runtime tools are NOT available, leave \`status: "pending"\` and explain in \`refutationReason\` what would be needed to confirm.
+
+4. **ENRICH.** Confirmed hypotheses must produce a new KB \`poc\` entry via \`kb.write\` (with \`source: "agent"\`) so future runs benefit from your work.
+
+5. **EMIT.** Each finding's JSON output must therefore include:
+   - \`reconRefs: string[]\`  (length ≥ 1; empty allowed only if the KB was empty AND you wrote a proposed entry)
+   - \`hypotheses: Hypothesis[]\` (length ≥ 2)
+   - Optional \`evidence\` per hypothesis when validation occurred
+
+Skipping any of these on an APK finding is grounds for rejection.`;

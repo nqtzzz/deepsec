@@ -6,6 +6,20 @@ import { agenticUntrustedPromptInputMatcher } from "./agentic-untrusted-prompt-i
 import { algorithmConfusionMatcher } from "./algorithm-confusion.js";
 import { androidManifestExportMatcher } from "./android-manifest-export.js";
 import { apexRestResourceMatcher } from "./apex-rest-resource.js";
+// --- APK / binary pipeline matchers (gated on apk-* tags) ---
+import { apkBackupAllowedMatcher } from "./apk/apk-backup-allowed.js";
+import { apkCleartextTrafficMatcher } from "./apk/apk-cleartext-traffic.js";
+import { apkContentProviderSqlMatcher } from "./apk/apk-content-provider-sql.js";
+import { apkDebuggableTrueMatcher } from "./apk/apk-debuggable-true.js";
+import { apkDeeplinkHandlerMatcher } from "./apk/apk-deeplink-handler.js";
+import { apkExportedComponentMatcher } from "./apk/apk-exported-component.js";
+import { apkHardcodedSecretMatcher } from "./apk/apk-hardcoded-secret.js";
+import { apkInsecureBroadcastMatcher } from "./apk/apk-insecure-broadcast.js";
+import { apkJniBridgeMatcher } from "./apk/apk-jni-bridge.js";
+import { apkNativeDangerousImportMatcher } from "./apk/apk-native-dangerous-import.js";
+import { apkSslPinningBypassMatcher } from "./apk/apk-ssl-pinning-bypass.js";
+import { apkUnsafePendingintentMatcher } from "./apk/apk-unsafe-pendingintent.js";
+import { apkWebviewJsinterfaceMatcher } from "./apk/apk-webview-jsinterface.js";
 // --- Core security matchers ---
 import { authBypassMatcher } from "./auth-bypass.js";
 import { azureFunctionHandlerMatcher } from "./azure-function-handler.js";
@@ -449,6 +463,22 @@ export function createDefaultRegistry(): MatcherRegistry {
   // Mobile
   registry.register(androidManifestExportMatcher);
   registry.register(iosUrlSchemeMatcher);
+
+  // APK / binary pipeline (gated on apk-unpacked / apk-smali / apk-jadx /
+  // apk-native — dormant on source-only repos).
+  registry.register(apkExportedComponentMatcher);
+  registry.register(apkDeeplinkHandlerMatcher);
+  registry.register(apkWebviewJsinterfaceMatcher);
+  registry.register(apkCleartextTrafficMatcher);
+  registry.register(apkDebuggableTrueMatcher);
+  registry.register(apkBackupAllowedMatcher);
+  registry.register(apkHardcodedSecretMatcher);
+  registry.register(apkInsecureBroadcastMatcher);
+  registry.register(apkUnsafePendingintentMatcher);
+  registry.register(apkContentProviderSqlMatcher);
+  registry.register(apkSslPinningBypassMatcher);
+  registry.register(apkNativeDangerousImportMatcher);
+  registry.register(apkJniBridgeMatcher);
 
   // Raw-SQL escape hatches across language ecosystems — each gated on
   // the language tag so they stay dormant on unrelated repos. Driver-

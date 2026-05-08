@@ -12,6 +12,15 @@ export interface InvestigateParams {
   promptTemplate: string;
   projectInfo: string;
   config: Record<string, unknown>;
+  /**
+   * APK / binary pipeline: when present, the recon-gate validates the
+   * agent's output and re-prompts on violations (up to MAX_GATE_RETRIES).
+   * Source-only investigations leave this undefined.
+   */
+  apkGate?: {
+    detectedTags: string[];
+    kbWasEmpty: boolean;
+  };
 }
 
 export interface InvestigateResult {

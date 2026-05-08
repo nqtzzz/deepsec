@@ -875,6 +875,67 @@ export const TECH_HIGHLIGHTS: TechHighlight[] = [
       'ContentProvider exported without permission grants reads/writes to any app — `android:grantUriPermissions="true"` widens scope further',
     ],
   },
+
+  // --- APK / binary pipeline (gated on apk-* tags from the unpacked tree) ---
+  {
+    tag: "apk-unpacked",
+    title: "APK (unpacked)",
+    languages: [],
+    bullets: [
+      "You are looking at an APK that the unpacker decoded into `apktool/` (resources + smali) and `jadx/` (Java sources). Treat both as ground truth — the `.apk` itself isn't here.",
+      "The decoded `apktool/AndroidManifest.xml` is the source of truth for the attack surface (exported components, intent-filters, deeplinks). The `surface[]` field on FileRecord summarizes it.",
+      "Hardcoded secrets survive obfuscation in `apktool/res/values/strings.xml` and as `const-string` instructions in smali — review them as you would source-tree credentials.",
+      "Build artifacts (R$id.smali, BuildConfig.smali) are noise; focus on app namespaces under `jadx/sources/com/...`",
+      "Findings on this APK MUST cite KB recon entries (reconRefs) and enumerate ≥ 2 hypotheses each — see the recon-gate section.",
+    ],
+  },
+  {
+    tag: "apk-smali",
+    title: "APK smali / DEX",
+    languages: [],
+    bullets: [
+      "Smali method invocations: `invoke-virtual {regs}, Lcom/x/Y;->method(Lparam;)Lret;` — `param` types reveal the data flow.",
+      "Reflection (`Class.forName`, `Method.invoke`) hides intent — chase the string args; obfuscated names are usually deobfuscated by ProGuard mapping if the APK shipped with one.",
+      '`const-string vN, "..."` instructions are the place to find hardcoded creds, URLs, and JNI library names.',
+      "Smali `iput-object`/`sput-object` writes to instance/class fields — useful for tracing how user input is stored before reaching a sink.",
+      "Library code under `Landroidx/` `Lcom/google/` `Lkotlin/` etc. is dependency code — flag the application namespace, not these.",
+    ],
+  },
+  {
+    tag: "apk-jadx",
+    title: "APK Java (jadx-decompiled)",
+    languages: [],
+    bullets: [
+      "JADX output is best-effort decompilation — short methods are usually faithful; complex control flow may be reordered or include `// JADX WARNING` comments. Cross-check against smali when in doubt.",
+      "`@JavascriptInterface` on a method in any class loaded into a `WebView` is reachable from JS — review every method's parameter trust.",
+      'Intent extras come in untyped: `intent.getStringExtra("x")`, `intent.getParcelableExtra("x")` — treat as user input.',
+      "JADX often inlines small classes; an `Intent` flow may span multiple files in source but appear in one decompiled file.",
+    ],
+  },
+  {
+    tag: "apk-native",
+    title: "APK native libs",
+    languages: [],
+    bullets: [
+      "Native libs run with full process privileges (no Java memory safety, no `SecurityManager`).",
+      "JNI args from Java are attacker-controllable when the calling Java method is reachable from an exported component.",
+      "Look for `system`/`popen`/`exec*` strings — RCE shape; `strcpy`/`strcat`/`sprintf`/`gets` — buffer overflow shape.",
+      "ABI-specific differences matter: `arm64-v8a` and `x86_64` may differ in inline asm, mitigations, and memory layout.",
+      "Use the `disasm` / `decompile` runtime tools (when present) to confirm reachability rather than guessing from string hits.",
+    ],
+  },
+  {
+    tag: "apk-webview",
+    title: "APK WebView",
+    languages: [],
+    bullets: [
+      "`addJavascriptInterface` exposes Java methods to JS — assume any URL the WebView can load is attacker-controlled (deeplink, NFC tag, intent extra).",
+      "`setAllowFileAccess(true)` + `setAllowFileAccessFromFileURLs(true)` + JS bridge = local file read RCE on older Android.",
+      "`shouldOverrideUrlLoading` returning false for any user-influenced URL allows loading arbitrary content; allowlist hosts.",
+      "`setWebContentsDebuggingEnabled(true)` in release builds = anyone with USB access can RCE through Chrome devtools.",
+      "WebView SafeBrowsing default is on for system WebView ≥ 60; flag explicit `setSafeBrowsingEnabled(false)`.",
+    ],
+  },
   {
     tag: "ios",
     title: "iOS",

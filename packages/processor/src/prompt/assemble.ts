@@ -1,4 +1,4 @@
-import { CORE_PROMPT } from "./core.js";
+import { APK_RECON_GATE, CORE_PROMPT } from "./core.js";
 import { highlightForTag, type TechHighlight } from "./highlights.js";
 import { noteForSlug } from "./slug-notes.js";
 
@@ -53,6 +53,13 @@ export interface AssembleParams {
    * verbatim if present.
    */
   promptAppend?: string;
+  /**
+   * Optional pre-rendered KB recon block (see `kb/index.ts:renderReconBlock`).
+   * Inserted into the prompt right before the recon-gate instructions when
+   * the batch is APK-flavored. Pass undefined to skip the KB block; the
+   * recon-gate paragraph will still fire if any `apk-*` tag is detected.
+   */
+  reconBlock?: string;
 }
 
 /** Render a highlight as the section it occupies in the final prompt. */
@@ -144,6 +151,10 @@ export interface AssembleResult {
     includedTags: string[];
     droppedToFallback: boolean;
     slugsWithNotes: number;
+    /** True iff the recon-gate paragraph was appended (APK batch). */
+    apkReconGateApplied: boolean;
+    /** Length of the embedded recon block in chars; 0 if no block was passed. */
+    reconBlockChars: number;
   };
 }
 
@@ -166,7 +177,8 @@ export interface AssembleResult {
  * is empty or exceeds the size budget.
  */
 export function assemblePrompt(params: AssembleParams): AssembleResult {
-  const { detectedTags, batchSlugs, batchLanguages, projectInfo, promptAppend } = params;
+  const { detectedTags, batchSlugs, batchLanguages, projectInfo, promptAppend, reconBlock } =
+    params;
 
   const sections: string[] = [CORE_PROMPT];
 
@@ -175,6 +187,18 @@ export function assemblePrompt(params: AssembleParams): AssembleResult {
 
   const slugSection = renderSlugSection(batchSlugs);
   if (slugSection) sections.push(slugSection);
+
+  // APK / binary pipeline: append the recon block (if any) and the
+  // recon-gate workflow paragraph. Triggered by ANY `apk-*` tag in the
+  // detected set so the gate fires for the whole batch even when only
+  // some files are APK-derived.
+  const isApkBatch = detectedTags.some((t) => t.startsWith("apk-"));
+  if (isApkBatch) {
+    if (reconBlock && reconBlock.trim().length > 0) {
+      sections.push(reconBlock.trim());
+    }
+    sections.push(APK_RECON_GATE.trim());
+  }
 
   // INFO.md and promptAppend are user-authored — they often start with
   // their own H1/H2. Separate with horizontal rules instead of wrapping
@@ -201,6 +225,8 @@ export function assemblePrompt(params: AssembleParams): AssembleResult {
       slugsWithNotes: slugSection
         ? slugSection.split("\n").filter((l) => l.startsWith("- ")).length
         : 0,
+      apkReconGateApplied: isApkBatch,
+      reconBlockChars: isApkBatch && reconBlock ? reconBlock.trim().length : 0,
     },
   };
 }

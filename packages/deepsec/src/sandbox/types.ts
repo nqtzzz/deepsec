@@ -3,7 +3,19 @@ import type { Sandbox } from "@vercel/sandbox";
 /** Supported subcommands for sandbox execution. `enrich` is intentionally
  * absent — enrichment runs locally (git committer lookups + plugin ownership
  * calls) and isn't AI-bound, so the fan-out cost outweighs the benefit. */
-export type SandboxSubcommand = "process" | "revalidate" | "triage" | "scan" | "report";
+export type SandboxSubcommand =
+  | "process"
+  | "revalidate"
+  | "triage"
+  | "scan"
+  | "report"
+  /** APK / binary pipeline: unpack an APK on the sandbox (apktool/jadx
+   * preinstalled on the sandbox image). Distributed because unpacking
+   * a 100MB APK is CPU-bound and parallelizes across multiple sandboxes. */
+  | "unpack-apk"
+  /** APK / binary pipeline: dynamic-validation arm. Spawns an emulator
+   * + frida-server inside each sandbox; runs the hypothesis fan-out. */
+  | "dynamic-validate";
 
 export interface SandboxConfig {
   projectId: string;

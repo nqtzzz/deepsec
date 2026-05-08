@@ -7,6 +7,138 @@ export const candidateMatchSchema = z.object({
   matchedPattern: z.string(),
 });
 
+// --- Binary / APK / hypothesis schemas ---
+
+export const stackFrameSchema = z.object({
+  symbol: z.string().optional(),
+  file: z.string().optional(),
+  line: z.number().optional(),
+  addr: z.string().optional(),
+});
+
+export const debugEventKindSchema = z.enum([
+  "syscall",
+  "signal",
+  "lib_load",
+  "breakpoint",
+  "crash",
+  "asan",
+  "ubsan",
+  "tsan",
+  "net_connect",
+  "fs_open",
+  "exec",
+  "frida_hook",
+  "stdout",
+  "stderr",
+  "logcat",
+]);
+
+export const debugEventSchema = z.object({
+  ts: z.number(),
+  kind: debugEventKindSchema,
+  pid: z.number().optional(),
+  payload: z.record(z.unknown()).optional(),
+  stack: z.array(stackFrameSchema).optional(),
+  registers: z.record(z.string()).optional(),
+});
+
+export const evidenceSchema = z.object({
+  debugEvents: z.array(z.string()).optional(),
+  crashSignal: z.string().optional(),
+  asanReport: z.string().optional(),
+  pocArtifact: z.string().optional(),
+  snapshotId: z.string().optional(),
+});
+
+export const hypothesisSchema = z.object({
+  id: z.string(),
+  claim: z.string(),
+  attackVector: z.string(),
+  preconditions: z.array(z.string()),
+  payloadSpec: z
+    .object({
+      kind: z.enum(["intent", "deeplink", "ipc", "network", "file", "other"]),
+      generator: z.enum(["mutation", "templated", "differential", "manual"]).optional(),
+      seedHash: z.string().optional(),
+    })
+    .optional(),
+  envId: z.string().optional(),
+  status: z.enum(["pending", "running", "confirmed", "refuted", "inconclusive"]),
+  evidence: evidenceSchema.optional(),
+  confidence: z.enum(["high", "medium", "low"]),
+  refutationReason: z.string().optional(),
+});
+
+export const binaryArtifactSchema = z.object({
+  apkSha256: z.string(),
+  packageName: z.string().optional(),
+  versionCode: z.string().optional(),
+  versionName: z.string().optional(),
+  abis: z.array(z.string()).optional(),
+  unpackedAt: z.string().optional(),
+});
+
+export const attackSurfaceSchema = z.object({
+  kind: z.enum([
+    "activity",
+    "service",
+    "receiver",
+    "provider",
+    "deeplink",
+    "intent-filter",
+    "native-lib",
+    "jni-method",
+    "webview",
+    "other",
+  ]),
+  name: z.string(),
+  exported: z.boolean(),
+  permission: z.string().optional(),
+  details: z.record(z.union([z.string(), z.array(z.string())]).optional()).optional(),
+});
+
+export const kbEntrySchema = z.object({
+  id: z.string(),
+  kind: z.enum(["attack", "vector", "surface", "validation", "poc"]),
+  title: z.string(),
+  body: z.string(),
+  vulnSlugs: z.array(z.string()),
+  techTags: z.array(z.string()),
+  preconditions: z.array(z.string()).optional(),
+  reproSteps: z.array(z.string()).optional(),
+  payloadTemplate: z.string().optional(),
+  expectedEvents: z.array(debugEventSchema.partial()).optional(),
+  references: z
+    .array(
+      z.object({
+        cve: z.string().optional(),
+        advisory: z.string().optional(),
+        commit: z.string().optional(),
+        url: z.string().optional(),
+      }),
+    )
+    .optional(),
+  source: z.enum(["human", "agent", "import"]),
+  reviewedBy: z.string().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+
+export const runtimeEnvSchema = z.object({
+  id: z.string(),
+  kind: z.enum(["emulator", "frida-device", "firecracker", "docker", "qemu"]),
+  arch: z.enum(["x86_64", "arm64", "armv7", "mips"]),
+  baseImage: z.string(),
+  toolchain: z.array(z.string()),
+  network: z.enum(["none", "egress-allowlist", "loopback-only"]),
+  seccomp: z.enum(["strict", "default", "permissive"]),
+  capabilities: z.array(z.string()).optional(),
+  snapshot: z.string().optional(),
+  ttlSec: z.number(),
+  createdAt: z.string(),
+});
+
 export const revalidationSchema = z.object({
   // "accepted-risk" is a manual marker (the agent never produces it): the
   // finding is a real true-positive, but the team has consciously chosen to
@@ -40,6 +172,12 @@ export const findingSchema = z.object({
     .optional(),
   revalidation: revalidationSchema.optional(),
   producedByRunId: z.string().optional(),
+  /** APK / binary pipeline: bug hypotheses produced by forced-recon. */
+  hypotheses: z.array(hypothesisSchema).optional(),
+  /** APK / binary pipeline: KB entry IDs the agent consulted. */
+  reconRefs: z.array(z.string()).optional(),
+  /** APK / binary pipeline: evidence pointers for dynamic validation. */
+  evidence: evidenceSchema.optional(),
 });
 
 export const refusalReportSchema = z.object({
@@ -161,6 +299,12 @@ export const fileRecordSchema = z.object({
         .optional(),
     })
     .optional(),
+  /** APK / binary pipeline: origin binary metadata when this file came from
+   * an unpacked APK. Absent for regular source files. */
+  binaryArtifact: binaryArtifactSchema.optional(),
+  /** APK / binary pipeline: extracted attack-surface entries (e.g. exported
+   * components from AndroidManifest.xml). */
+  surface: z.array(attackSurfaceSchema).optional(),
   status: z.enum(["pending", "processing", "analyzed", "error"]),
   lockedByRunId: z.string().optional(),
   lockedAt: z.string().optional(),

@@ -5,6 +5,7 @@ dotenvConfig(); // also load .env as fallback
 
 import { getRegistry } from "@deepsec/core";
 import { Command } from "commander";
+import { registerApkCommands } from "./commands/apk.js";
 import { enrichCommand } from "./commands/enrich.js";
 import { exportCommand } from "./commands/export.js";
 import { initCommand } from "./commands/init.js";
@@ -374,6 +375,11 @@ async function main() {
   // these vars at module load.
   await applyAiGatewayDefaults();
   await loadConfig();
+  // Built-in APK / binary pipeline commands. Registered AFTER config is
+  // loaded so plugins can shadow individual subcommands if needed; the
+  // top-level `apk` command itself is always available because the
+  // pipeline is in-tree.
+  registerApkCommands(program);
   // Plugins may register their own subcommands.
   for (const register of getRegistry().commands) {
     register(program);

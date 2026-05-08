@@ -1,7 +1,7 @@
 <!--
   Scenario: 07-overflow-fallback
   All known frameworks detected and a single file with no clear language tag — the framework section overruns the size budget and falls back to a single one-line summary.
-  Detected tags : ["nextjs","react","express","fastify","nestjs","hono","django","djangorestframework","fastapi","flask","laravel","rails","gin","echo","fiber","chi","koa","hapi","remix","sveltekit","nuxt","astro","solidstart","graphql","socketio","bullmq","bun","deno","workers","symfony","slim","yii","cakephp","codeigniter","wordpress","drupal","magento","starlette","aiohttp","tornado","sanic","bottle","falcon","celery","airflow","sinatra","grape","hanami","roda","gorilla","buffalo","cobra","actix","axum","rocket","warp","tide","poem","tonic","lambda-rs","spring","ktor","micronaut","jaxrs","dotnet","azure-functions","phoenix","kemal","clojure","erlang","vapor","dart","apex","aws-lambda","gcp-cloud-functions","android","ios"]
+  Detected tags : ["nextjs","react","express","fastify","nestjs","hono","django","djangorestframework","fastapi","flask","laravel","rails","gin","echo","fiber","chi","koa","hapi","remix","sveltekit","nuxt","astro","solidstart","graphql","socketio","bullmq","bun","deno","workers","symfony","slim","yii","cakephp","codeigniter","wordpress","drupal","magento","starlette","aiohttp","tornado","sanic","bottle","falcon","celery","airflow","sinatra","grape","hanami","roda","gorilla","buffalo","cobra","actix","axum","rocket","warp","tide","poem","tonic","lambda-rs","spring","ktor","micronaut","jaxrs","dotnet","azure-functions","phoenix","kemal","clojure","erlang","vapor","dart","apex","aws-lambda","gcp-cloud-functions","android","apk-unpacked","apk-smali","apk-jadx","apk-native","apk-webview","ios"]
   Batch files   : ["infra/Dockerfile"]
   Batch langs   : []
   Batch slugs   : []
@@ -97,7 +97,42 @@ Skip files that are gitignored, generated, vendored, or not production code. If 
 
 ## Tech in this repo
 
-This repo uses 77 known frameworks: Next.js, React, Express.js, Fastify, NestJS, Hono, Django, Django REST Framework, FastAPI, Flask, Laravel, Ruby on Rails, Gin, Echo, Fiber, Chi, Koa, Hapi, Remix, SvelteKit, Nuxt, Astro, SolidStart, GraphQL, Socket.IO, BullMQ, Bun, Deno, Cloudflare Workers / Edge, Symfony, Slim, Yii, CakePHP, CodeIgniter, WordPress, Drupal, Magento, Starlette, aiohttp, Tornado, Sanic, Bottle, Falcon, Celery, Airflow, Sinatra, Grape, Hanami, Roda, Gorilla mux, Buffalo, Cobra, Actix-web, Axum, Rocket, Warp, Tide, Poem, Tonic (gRPC), Rust AWS Lambda, Spring, Ktor, Micronaut, JAX-RS (Jersey/Quarkus/RESTEasy), .NET / ASP.NET Core, Azure Functions, Phoenix (Elixir), Crystal Kemal, Clojure (Ring/Compojure), Erlang (Cowboy), Swift Vapor, Dart (Shelf), Apex (Salesforce), AWS Lambda, GCP Cloud Functions, Android, iOS. Apply standard auth, input validation, and authorization thinking for each — pay particular attention to cross-framework trust boundaries (one framework's "internal" call is another's public endpoint).
+This repo uses 82 known frameworks: Next.js, React, Express.js, Fastify, NestJS, Hono, Django, Django REST Framework, FastAPI, Flask, Laravel, Ruby on Rails, Gin, Echo, Fiber, Chi, Koa, Hapi, Remix, SvelteKit, Nuxt, Astro, SolidStart, GraphQL, Socket.IO, BullMQ, Bun, Deno, Cloudflare Workers / Edge, Symfony, Slim, Yii, CakePHP, CodeIgniter, WordPress, Drupal, Magento, Starlette, aiohttp, Tornado, Sanic, Bottle, Falcon, Celery, Airflow, Sinatra, Grape, Hanami, Roda, Gorilla mux, Buffalo, Cobra, Actix-web, Axum, Rocket, Warp, Tide, Poem, Tonic (gRPC), Rust AWS Lambda, Spring, Ktor, Micronaut, JAX-RS (Jersey/Quarkus/RESTEasy), .NET / ASP.NET Core, Azure Functions, Phoenix (Elixir), Crystal Kemal, Clojure (Ring/Compojure), Erlang (Cowboy), Swift Vapor, Dart (Shelf), Apex (Salesforce), AWS Lambda, GCP Cloud Functions, Android, APK (unpacked), APK smali / DEX, APK Java (jadx-decompiled), APK native libs, APK WebView, iOS. Apply standard auth, input validation, and authorization thinking for each — pay particular attention to cross-framework trust boundaries (one framework's "internal" call is another's public endpoint).
+
+## Forced Recon Workflow (APK / binary)
+
+You are investigating files derived from an unpacked APK. Findings here MUST follow this state machine — outputs that skip a step will be REJECTED and you will be asked to retry:
+
+1. **RECON.** Before forming any hypothesis, consult the Knowledge Base recon block (above). For every finding you produce, populate `reconRefs`: an array of KB entry IDs you used. If the KB is empty for the slug + tech you are investigating, you MUST also write at least one new KB entry via the `kb.write` tool covering the attack surface or attack vector you ended up reasoning about.
+
+2. **HYPOTHESIZE.** For each finding, produce **at least 2 `hypotheses`**: independent ways the bug could be triggered or fail to be triggered. Each hypothesis must cite at least one entry from `reconRefs`. Use this shape:
+   ```
+   {
+     "id": "h1",
+     "claim": "string — concise testable claim",
+     "attackVector": "string — entry point + payload shape",
+     "preconditions": ["string", ...],
+     "payloadSpec": { "kind": "intent|deeplink|ipc|network|file|other", "generator": "templated|mutation|differential|manual" },
+     "status": "pending" | "running" | "confirmed" | "refuted" | "inconclusive",
+     "confidence": "high" | "medium" | "low",
+     "refutationReason": "string — required when status==='refuted'"
+   }
+   ```
+
+3. **VALIDATE (when runtime tools are available).** For each hypothesis whose status is not `pending`, attach an `evidence` object:
+   ```
+   { "debugEvents": ["traceRunId", ...], "crashSignal": "...", "pocArtifact": "sha256:..." }
+   ```
+   When runtime tools are NOT available, leave `status: "pending"` and explain in `refutationReason` what would be needed to confirm.
+
+4. **ENRICH.** Confirmed hypotheses must produce a new KB `poc` entry via `kb.write` (with `source: "agent"`) so future runs benefit from your work.
+
+5. **EMIT.** Each finding's JSON output must therefore include:
+   - `reconRefs: string[]`  (length ≥ 1; empty allowed only if the KB was empty AND you wrote a proposed entry)
+   - `hypotheses: Hypothesis[]` (length ≥ 2)
+   - Optional `evidence` per hypothesis when validation occurred
+
+Skipping any of these on an APK finding is grounds for rejection.
 
 ## Target Files
 

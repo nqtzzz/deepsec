@@ -330,6 +330,68 @@ const detectors: Detector[] = [
     return tags;
   },
 
+  // --- APK unpacked tree (from the binary pipeline) ---
+  // Triggers when the scanner is pointed at an `unpacked/<sha>/` tree
+  // produced by `unpackApk()`. Each sub-folder (apktool/, jadx/, lib/)
+  // contributes a finer tag so matchers can target their content.
+  (root) => {
+    const tags: string[] = [];
+    const apktoolManifest = path.join(root, "apktool", "AndroidManifest.xml");
+    const hasApktool = fs.existsSync(apktoolManifest);
+    const hasSmali = fs.existsSync(path.join(root, "apktool", "smali"));
+    const hasJadx = fs.existsSync(path.join(root, "jadx", "sources"));
+    const hasNativeLibs = fs.existsSync(path.join(root, "apktool", "lib"));
+
+    if (hasApktool || hasSmali || hasJadx) {
+      tags.push("apk-unpacked");
+      // Also surface the generic `android` tag so existing
+      // android-manifest matchers (and the `android` highlight) apply.
+      if (hasApktool) tags.push("android");
+    }
+    if (hasSmali) tags.push("apk-smali");
+    if (hasJadx) tags.push("apk-jadx");
+    if (hasNativeLibs) tags.push("apk-native");
+
+    // WebView usage is detected by scanning the decompiled tree for
+    // common Java/Kotlin/Smali references — cheap shallow check.
+    const sources = path.join(root, "jadx", "sources");
+    if (hasJadx && fs.existsSync(sources)) {
+      const stack = [sources];
+      let webview = false;
+      let depth = 0;
+      const MAX_DEPTH = 5;
+      while (stack.length > 0 && !webview && depth < 1_000) {
+        depth++;
+        const dir = stack.pop()!;
+        let entries: fs.Dirent[];
+        try {
+          entries = fs.readdirSync(dir, { withFileTypes: true });
+        } catch {
+          continue;
+        }
+        for (const e of entries) {
+          if (e.isDirectory()) {
+            stack.push(path.join(dir, e.name));
+          } else if (e.isFile() && /\.(java|kt)$/.test(e.name)) {
+            try {
+              const content = fs.readFileSync(path.join(dir, e.name), "utf-8");
+              if (/\b(WebView|addJavascriptInterface|@JavascriptInterface)\b/.test(content)) {
+                webview = true;
+                break;
+              }
+            } catch {
+              /* ignore unreadable */
+            }
+          }
+        }
+        if (depth > MAX_DEPTH * 100) break; // hard cap on file walk
+      }
+      if (webview) tags.push("apk-webview");
+    }
+
+    return tags;
+  },
+
   // --- Cloud function platforms ---
   (root, cache) => {
     const tags: string[] = [];

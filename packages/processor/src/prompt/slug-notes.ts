@@ -275,6 +275,34 @@ const SLUG_NOTES: Record<string, string> = {
     'Rust runtime SQL via `sqlx::query(&format!(...))` / `diesel::sql_query(format!(...))` / `Statement::from_string(format!(...))` is injection. Note: the COMPILE-TIME-checked `sqlx::query!("... {}", arg)` macro form is parameterized and SAFE — don\'t flag those.',
   "dotnet-sql-raw":
     'ADO.NET/Dapper/EF Core raw SQL — concat or `$"..."` interpolation into `SqlCommand`/`Query`/`Execute`/`FromSqlRaw` is injection. EF Core `FromSqlInterpolated($"... {x} ...")` parameterizes correctly; only `FromSqlRaw` with concat or `$"..."` is the bug.',
+
+  // --- APK / binary pipeline ---
+  "apk-exported-component":
+    "Exported Activity/Service/Receiver/Provider — confirm any required permission is enforced AND that the handler treats incoming Intents as untrusted.",
+  "apk-deeplink-handler":
+    "Deeplink intent-filter is a public URL surface — confirm the handler validates host AND path before routing; flag missing allowlist or wildcard pathPattern.",
+  "apk-webview-jsinterface":
+    "`@JavascriptInterface` + `setJavaScriptEnabled(true)` + attacker-controllable URL = RCE; flag only if you can trace an untrusted URL into `loadUrl`/`loadData` or the WebView's URL-loading callbacks.",
+  "apk-cleartext-traffic":
+    "Cleartext (HTTP) permitted via manifest or NSC — flag every config that opts in; only safe when the domain is genuinely internal/local.",
+  "apk-debuggable-true":
+    "`android:debuggable=true` in a release manifest is always a finding — anyone can attach jdb / Frida without root.",
+  "apk-backup-allowed":
+    "`android:allowBackup=true` without scoping rules can exfiltrate private data via `adb backup`; flag unless `android:fullBackupContent` rules are present.",
+  "apk-hardcoded-secret":
+    "Treat smali `const-string` and strings.xml entries as production credentials only when the value matches a known credential format AND isn't an obvious example/dummy/test value.",
+  "apk-insecure-broadcast":
+    "Broadcasts without `android.permission.X` scoping or without `RECEIVER_EXPORTED` flag (Android 13+) — confirm any other app could trigger the receiver before flagging.",
+  "apk-unsafe-pendingintent":
+    "`PendingIntent.FLAG_MUTABLE` lets recipients mutate the wrapped Intent and act with the sender's identity — flag any factory call missing `FLAG_IMMUTABLE`.",
+  "apk-content-provider-sql":
+    "ContentProvider `query`/`update`/`delete` interpolating `selection` into raw SQL is SQL injection; confirm the Provider permission scope (per-URI grants widen reach).",
+  "apk-ssl-pinning-bypass":
+    "Custom TrustManager / always-true HostnameVerifier / `ALLOW_ALL_HOSTNAME_VERIFIER` constants disable TLS validation — confirm the override is reached on production code paths, not just debug.",
+  "apk-native-dangerous-import":
+    "String hits inside `.so` are heuristic — confirm the symbol is genuinely imported (use `disasm`/`xrefs` runtime tools) and reachable from a JNI bridge before flagging.",
+  "apk-jni-bridge":
+    "Native methods are taint sinks for cross-language flows — flag only if the calling Java method is reachable from an exported component AND the native side handles attacker-controlled bytes.",
 };
 
 export function noteForSlug(slug: string): string | undefined {

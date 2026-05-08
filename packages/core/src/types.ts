@@ -196,6 +196,184 @@ export interface Finding {
    * this field existed.
    */
   producedByRunId?: string;
+  /**
+   * Bug hypotheses produced during a forced-recon investigation (binary
+   * / APK pipeline). Optional — source-only investigations don't populate
+   * this. Schema-gated for APK batches; see processor recon-gate.
+   */
+  hypotheses?: Hypothesis[];
+  /**
+   * Knowledge-base entry IDs the agent consulted before producing this
+   * finding. Required (non-empty) for APK-batch investigations; optional
+   * for source-only investigations (back-compat).
+   */
+  reconRefs?: string[];
+  /**
+   * Evidence pointers backing the finding (debug-event run IDs, PoC
+   * artifact hashes, snapshot IDs). Optional; populated by the dynamic
+   * validation arm.
+   */
+  evidence?: Evidence;
+}
+
+// --- APK / binary analysis types (optional, populated only by binary pipeline) ---
+
+/**
+ * A single bug hypothesis the agent produced for a candidate. The recon
+ * gate requires ≥ 2 per APK finding so the agent enumerates alternatives
+ * before committing to one. Each hypothesis is independently validated
+ * against a snapshot of the runtime env.
+ */
+export interface Hypothesis {
+  id: string;
+  /** Concise claim the hypothesis makes. */
+  claim: string;
+  /** Entry-point + payload-shape description. */
+  attackVector: string;
+  /** Conditions required for the bug to be reachable. */
+  preconditions: string[];
+  /** How the agent proposes to validate this hypothesis. */
+  payloadSpec?: {
+    kind: "intent" | "deeplink" | "ipc" | "network" | "file" | "other";
+    generator?: "mutation" | "templated" | "differential" | "manual";
+    seedHash?: string;
+  };
+  /** Runtime env id used for validation, if any was reserved. */
+  envId?: string;
+  status: "pending" | "running" | "confirmed" | "refuted" | "inconclusive";
+  /** Pointer fields tying the hypothesis to its trace + PoC artifacts. */
+  evidence?: Evidence;
+  confidence: Confidence;
+  /** Required when status === "refuted". */
+  refutationReason?: string;
+}
+
+export interface Evidence {
+  /** JSONL trace runId(s) under data/<projectId>/traces/. */
+  debugEvents?: string[];
+  /** Trigger signal observed (e.g. "SIGSEGV", "ASAN heap-buffer-overflow"). */
+  crashSignal?: string;
+  /** Sanitizer report excerpt. */
+  asanReport?: string;
+  /** Hash of the payload that triggered the bug. */
+  pocArtifact?: string;
+  /** VM snapshot the hypothesis was rooted at. */
+  snapshotId?: string;
+}
+
+export interface BinaryArtifact {
+  /** sha256 of the original APK / binary blob. */
+  apkSha256: string;
+  packageName?: string;
+  versionCode?: string;
+  versionName?: string;
+  abis?: string[];
+  /** Path where the unpacked tree lives (relative to data root). */
+  unpackedAt?: string;
+}
+
+/**
+ * One entry-point on the attack surface extracted from the unpacked
+ * binary. Populated by the unpack pipeline; consumed by the recon-gate
+ * prompt and used as KB look-up keys.
+ */
+export interface AttackSurface {
+  kind:
+    | "activity"
+    | "service"
+    | "receiver"
+    | "provider"
+    | "deeplink"
+    | "intent-filter"
+    | "native-lib"
+    | "jni-method"
+    | "webview"
+    | "other";
+  name: string;
+  /** Whether the entry point is exported / publicly reachable. */
+  exported: boolean;
+  /** Permission required to invoke, if any. */
+  permission?: string;
+  /** Free-form details (URI scheme, host, intent action, library path). */
+  details?: Record<string, string | string[] | undefined>;
+}
+
+// --- Knowledge Base ---
+
+export type KBEntryKind = "attack" | "vector" | "surface" | "validation" | "poc";
+
+export interface KBEntry {
+  id: string;
+  kind: KBEntryKind;
+  title: string;
+  /** Body in markdown (full bullets / repro steps / template). */
+  body: string;
+  vulnSlugs: string[];
+  techTags: string[];
+  preconditions?: string[];
+  reproSteps?: string[];
+  /** Parameterized payload spec referenced from KB pocs/<id>/. */
+  payloadTemplate?: string;
+  /** Signature of expected DebugEvent shape(s) for confirmation. */
+  expectedEvents?: Array<Partial<DebugEvent>>;
+  references?: Array<{ cve?: string; advisory?: string; commit?: string; url?: string }>;
+  source: "human" | "agent" | "import";
+  reviewedBy?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+// --- Runtime env / debug events ---
+
+export interface RuntimeEnv {
+  id: string;
+  kind: "emulator" | "frida-device" | "firecracker" | "docker" | "qemu";
+  arch: "x86_64" | "arm64" | "armv7" | "mips";
+  baseImage: string;
+  toolchain: string[];
+  network: "none" | "egress-allowlist" | "loopback-only";
+  seccomp: "strict" | "default" | "permissive";
+  capabilities?: string[];
+  /** Warm-boot snapshot identifier. */
+  snapshot?: string;
+  ttlSec: number;
+  createdAt: string;
+}
+
+export type DebugEventKind =
+  | "syscall"
+  | "signal"
+  | "lib_load"
+  | "breakpoint"
+  | "crash"
+  | "asan"
+  | "ubsan"
+  | "tsan"
+  | "net_connect"
+  | "fs_open"
+  | "exec"
+  | "frida_hook"
+  | "stdout"
+  | "stderr"
+  | "logcat";
+
+export interface StackFrame {
+  /** Symbol if resolved (e.g. "java.net.URL.<init>"). */
+  symbol?: string;
+  /** Source location if debug info exists. */
+  file?: string;
+  line?: number;
+  /** Raw address (hex) if unresolved. */
+  addr?: string;
+}
+
+export interface DebugEvent {
+  ts: number;
+  kind: DebugEventKind;
+  pid?: number;
+  payload?: Record<string, unknown>;
+  stack?: StackFrame[];
+  registers?: Record<string, string>;
 }
 
 // --- Ownership oracle types ---
@@ -267,6 +445,20 @@ export interface FileRecord {
     // Ownership oracle data (primary source when available)
     ownership?: OwnershipData;
   };
+
+  /**
+   * Origin binary metadata when this FileRecord is for a file that was
+   * extracted from an unpacked APK / binary. Populated by the unpack
+   * pipeline; absent for source-only files.
+   */
+  binaryArtifact?: BinaryArtifact;
+
+  /**
+   * Attack surface extracted from the unpacked binary at this path
+   * (e.g. exported components when this FileRecord is for an
+   * AndroidManifest.xml). Optional; only populated by the binary pipeline.
+   */
+  surface?: AttackSurface[];
 
   // Status & locking
   status: FileStatus;

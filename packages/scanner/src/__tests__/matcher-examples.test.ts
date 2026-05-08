@@ -37,6 +37,18 @@ function sampleFilePath(matcher: MatcherPlugin): string {
     if (p.includes("+server")) return "src/routes/api/+server.ts";
     if (p.includes("+layout.server")) return "src/routes/+layout.server.ts";
     if (p.endsWith("AndroidManifest.xml")) return "app/src/main/AndroidManifest.xml";
+    // APK / binary pipeline matchers point at the unpacked tree shape.
+    if (p.includes("apktool/AndroidManifest.xml"))
+      return "data/proj/unpacked/abc/apktool/AndroidManifest.xml";
+    if (p.includes("apktool/res/values/"))
+      return "data/proj/unpacked/abc/apktool/res/values/strings.xml";
+    if (p.includes("apktool/res/xml/"))
+      return "data/proj/unpacked/abc/apktool/res/xml/network_security_config.xml";
+    if (p.includes("apktool/smali"))
+      return "data/proj/unpacked/abc/apktool/smali/com/example/A.smali";
+    if (p.includes("apktool/lib/"))
+      return "data/proj/unpacked/abc/apktool/lib/arm64-v8a/libfake.so";
+    if (p.includes("jadx/sources")) return "data/proj/unpacked/abc/jadx/sources/com/example/A.java";
     if (p.endsWith("Info.plist")) return "ios/Info.plist";
     if (p.endsWith("function.json")) return "fn/function.json";
     if (p.endsWith("config/routes.rb")) return "config/routes.rb";

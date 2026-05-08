@@ -105,3 +105,65 @@ export function reportCsvPath(projectId: string, runId?: string): string {
   const name = runId ? `report-${runId}.csv` : "report.csv";
   return path.join(reportsDir(projectId), name);
 }
+
+// --- APK / binary analysis paths ---
+
+/** Where the APK unpack pipeline writes virtual source trees, keyed by sha256. */
+export function unpackedDir(projectId: string, apkSha256?: string): string {
+  const base = path.join(dataDir(projectId), "unpacked");
+  if (apkSha256 === undefined) return base;
+  assertSafeSegment(apkSha256, "apkSha256");
+  return path.join(base, apkSha256);
+}
+
+/** JADX / smali decompilation output directory (per-APK). */
+export function smaliDir(projectId: string, apkSha256?: string): string {
+  const base = path.join(dataDir(projectId), "smali");
+  if (apkSha256 === undefined) return base;
+  assertSafeSegment(apkSha256, "apkSha256");
+  return path.join(base, apkSha256);
+}
+
+/** RuntimeEnv records (one JSON per env). */
+export function envsDir(projectId: string): string {
+  return path.join(dataDir(projectId), "envs");
+}
+
+export function envRecordPath(projectId: string, envId: string): string {
+  assertSafeSegment(envId, "envId");
+  return path.join(envsDir(projectId), envId + ".json");
+}
+
+/** DebugEvent JSONL traces (one file per dynamic-validation run). */
+export function tracesDir(projectId: string): string {
+  return path.join(dataDir(projectId), "traces");
+}
+
+export function tracePath(projectId: string, runId: string): string {
+  assertSafeSegment(runId, "runId");
+  return path.join(tracesDir(projectId), runId + ".jsonl");
+}
+
+// --- Knowledge base ---
+
+/** Cross-project knowledge base root (under data/_kb/). The leading
+ * underscore is reserved — assertSafeSegment forbids slashes/separators
+ * but `_kb` itself is valid. */
+export function kbDir(): string {
+  return path.join(getDataRoot(), "_kb");
+}
+
+export function kbKindDir(kind: string): string {
+  assertSafeSegment(kind, "kbKind");
+  return path.join(kbDir(), kind);
+}
+
+export function kbEntryPath(kind: string, id: string): string {
+  assertSafeSegment(id, "kbEntryId");
+  return path.join(kbKindDir(kind), id + ".json");
+}
+
+/** Project-scoped KB overrides (live next to the project's data dir). */
+export function kbProjectDir(projectId: string): string {
+  return path.join(dataDir(projectId), "kb");
+}

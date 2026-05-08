@@ -19,6 +19,16 @@ import type { MatcherRegistry } from "./matcher-registry.js";
 import { createDefaultRegistry } from "./matchers/index.js";
 import type { MatcherPlugin, ScannerDriver, ScanProgress } from "./types.js";
 
+export { APK_MATCHERS, apkPlugin } from "./apk/plugin.js";
+export type { Toolchain, UnpackParams, UnpackResult } from "./apk/unpack.js";
+// APK / binary pipeline entry points
+export {
+  defaultToolchain,
+  extractSurfaceFromManifest,
+  hashApk,
+  isApkFile,
+  unpackApk,
+} from "./apk/unpack.js";
 export type { DetectedTech } from "./detect-tech.js";
 export { detectTech, readTechJson, writeTechJson } from "./detect-tech.js";
 export { MatcherRegistry } from "./matcher-registry.js";
